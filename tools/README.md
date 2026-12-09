@@ -32,6 +32,14 @@ AIが生成したMarkdownテキストをGoogle Docsにコピペしたときに�
 
 ---
 
+## pdf-to-jww/【候補】
+
+CAD から出したベクタ PDF の1頁を Jw_cad の JWW に起こすスクリプト。線は線・円弧に、アウトライン化された文字は
+MS ゴシックの手本と照合して文字データに、寸法の●は実点に戻す。通したのは図面1枚。詳しくは
+[pdf-to-jww/README.md](pdf-to-jww/README.md)。読み取りは [jww-reader/](jww-reader/)（読み取り専用）を使う。
+
+---
+
 ## pdf-accounting-manager.gs
 
 Google Drive内のPDF（請求書・領収書・明細書など）を Gemini API で一括解析し、スプレッドシートに一覧・集計するGoogle Apps Script。
