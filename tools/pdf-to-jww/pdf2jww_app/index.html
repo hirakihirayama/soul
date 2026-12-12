@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF→JWW 振り分け</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>PDF→JWW 振り分け</h1>
+  <span id="docname" class="muted"></span>
+  <span id="profname" class="muted"></span>
+  <span class="grow"></span>
+  <span id="who" class="muted"></span>
+  <button id="btnHelp" class="ghost" title="操作の一覧">操作 ?</button>
+</header>
+<main>
+  <aside id="left">
+    <div class="panel-h">区分 <small class="muted">未分類の多い順</small></div>
+    <label class="opt"><input type="checkbox" id="hideDone" checked> 未分類が残る区分だけ</label>
+    <ul id="cats"></ul>
+  </aside>
+  <section id="center">
+    <canvas id="cv"></canvas>
+    <div id="hud"></div>
+    <div id="loading">読み込み中…</div>
+  </section>
+  <aside id="right">
+    <div class="panel-h">選んでいるもの</div>
+    <div id="selinfo" class="muted">なし</div>
+    <div class="row">
+      <button id="btnSimilar" title="選んだものと同じ区分をすべて選ぶ (Tab)">似たものを選ぶ <kbd>Tab</kbd></button>
+      <button id="btnClear" class="ghost" title="選択を解く (Esc)">解く <kbd>Esc</kbd></button>
+    </div>
+    <label class="opt" title="個別に選んだものは、置き先があっても当て直す"><input type="checkbox" id="onlyUn" checked> 区分・矩形は未分類のものだけに当てる</label>
+    <label class="opt"><input type="checkbox" id="rectInCat"> 矩形は選んだ区分の中だけ</label>
+    <label class="opt"><input type="checkbox" id="autoNext" checked> 区分を当てたら次の区分へ</label>
+    <div class="panel-h">置き先 <small class="muted">キー1つで当てる</small></div>
+    <div id="targets"></div>
+    <button id="btnUn" class="ghost wide">未分類に戻す <kbd>Backspace</kbd></button>
+  </aside>
+</main>
+<footer>
+  <div id="progress"><div id="bar"></div></div>
+  <span id="counts"></span>
+  <span class="grow"></span>
+  <label class="opt"><input type="checkbox" id="showPdf" checked> PDF を下敷き</label>
+  <select id="mode" title="色の付け方">
+    <option value="state">色: 未分類を濃く</option>
+    <option value="group">色: グループ別</option>
+  </select>
+  <select id="wheel" title="2本指スクロール・マウスのホイールの働き(ピンチは常に拡大縮小)">
+    <option value="pan">2本指: 移動(ピンチで拡大)</option>
+    <option value="zoom">ホイール: 拡大縮小</option>
+  </select>
+  <button id="btnFit" class="ghost" title="用紙全体を表示(Home / Mac は fn+←)">全体</button>
+  <button id="btnUndo" class="ghost" title="Ctrl+Z">元に戻す</button>
+  <button id="btnRedo" class="ghost" title="Ctrl+Shift+Z">やり直し</button>
+  <button id="btnExport" class="primary">JWW に書き出す</button>
+</footer>
+<div id="help" hidden>
+  <div class="card">
+    <h2>操作</h2>
+    <table>
+      <tr><th>区分を押す</th><td>その区分をまとめて選ぶ(図面で赤く光る)</td></tr>
+      <tr><th>クリック</th><td>1要素を選ぶ。<kbd>Shift</kbd> 足す / <kbd>Ctrl</kbd> か <kbd>Alt</kbd> 外す</td></tr>
+      <tr><th>ダブルクリック</th><td>つながった線のまとまりを選ぶ</td></tr>
+      <tr><th>ドラッグ</th><td>矩形の中に収まる要素を選ぶ(<kbd>Shift</kbd> 足す / <kbd>Ctrl</kbd> か <kbd>Alt</kbd> 外す)</td></tr>
+      <tr><th>拡大・縮小</th><td>ピンチ(トラックパッド)/ ホイール(下の設定が「拡大縮小」のとき)/ <kbd>+</kbd> <kbd>-</kbd></td></tr>
+      <tr><th>移動</th><td>2本指スワイプ(下の設定が「移動」のとき)/ 矢印キー(<kbd>Shift</kbd> で大きく)/ 右ドラッグ / <kbd>Space</kbd>+ドラッグ</td></tr>
+      <tr><th>置き先のキー</th><td>選んだものをそのレイヤへ</td></tr>
+      <tr><th><kbd>Backspace</kbd></th><td>選んだものを未分類に戻す</td></tr>
+      <tr><th><kbd>Space</kbd>(押して離す)</th><td>次の未分類の区分へ</td></tr>
+      <tr><th><kbd>Tab</kbd></th><td>似たもの(同じ区分)を選ぶ</td></tr>
+      <tr><th><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></th><td>元に戻す / やり直し</td></tr>
+      <tr><th>「全体」ボタン / <kbd>Home</kbd></th><td>用紙全体を表示(Mac のキーボードでは <kbd>fn</kbd>+<kbd>←</kbd>)</td></tr>
+    </table>
+    <p class="muted">操作はすべて作業フォルダの 振り分け.json に1つずつ残ります。JWW は書き出すたびに作り直します。
+      レイヤの割り振りは機械の規則と人の指定による【候補】です。</p>
+    <button id="btnHelpClose" class="primary">閉じる</button>
+  </div>
+</div>
+<div id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

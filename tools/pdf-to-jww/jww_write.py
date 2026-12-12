@@ -8,7 +8,9 @@
 ■ 方式(../jww-reader/README.md「書き出しについて」の方針どおり)
   既存の JWW(雛形)の**ヘッダをバイト列のまま複写**し、エンティティリストだけを差し替える。
   ヘッダの意味は読まない(縮尺・用紙・レイヤ名は雛形のまま)。**レイヤの状態(表示・非表示)だけは
-  write(..., layer_state=) で書き換えられる**(固定長の欄を上書きするだけ。2026-12-09)。末尾(ブロック定義の空カウント
+  write(..., layer_state=) で書き換えられる**(固定長の欄を上書きするだけ。2026-12-09)。
+  **メモ・縮尺・レイヤ名・グループ名は write(..., header_opts=) で書き換えられる【候補】**(set_header。2026-12-12。
+  jwwread で読み戻して確かめた。Jw_cad で開けるかは未確認)。末尾(ブロック定義の空カウント
   + 埋め込み画像数)も雛形のまま複写する。**雛形はブロック定義・画像を持たないもの**(末尾6バイト)に限る。
 
 ■ エンティティリスト(MFC CArchive の直列化。jwwread.py と同じ理解)
@@ -341,13 +343,64 @@ def set_layer_state(header, states):
     return bytes(b)
 
 
-def write(out_path, template_path, entities, layer_state=None):
+def _walk_names(header):
+    """ヘッダ中のレイヤ名(16×16)・グループ名(16)の範囲と中身。レイアウトは jwwread.read() と同じ理解
+    (縮尺の欄の後に DWORD 14・5・2、double 3、DWORD 2、double 5 を挟んで、レイヤ名 256 → グループ名 16 の CString)。
+    **Ver3.51 以上だけ**(それ未満はヘッダ後半のレイアウトが違い、jwwread もレイヤ名を読まない)"""
+    r = _Rd(header, 8)
+    ver = r.dw()
+    if ver < 351:
+        raise ValueError(f'Ver{ver} はレイヤ名の位置が違うので書き換えない')
+    r.st(); r.dw(); r.dw()
+    r.p += 16 * 148
+    r.p += 14 * 4 + 5 * 4 + 4 + 4 + 8 * 3 + 4 + 4 + 8 * 5
+    start = r.p
+    lay = [r.st() for _ in range(256)]
+    glay = [r.st() for _ in range(16)]
+    return start, r.p, lay, glay
+
+
+def set_header(header, memo=None, layer_names=None, group_names=None, scale=None):
+    """ヘッダのメモ・縮尺・レイヤ名・グループ名を書き換えた bytes を返す【候補】(2026-12-12)。
+    memo: 文字列 / scale: 分母(全グループ同じ)か {グループ: 分母} / layer_names: {(グループ, レイヤ): 名前} /
+    group_names: {グループ: 名前}。渡さなかったものは雛形のまま(元のバイト列で書き戻す)。
+    **メモとレイヤ名は可変長の CString なので、後ろのバイトがずれる。**MFC の直列化は絶対位置を持たないので
+    ずれてよい(状態欄の位置は _lay_offsets がメモを読んで求め直す)。確かめは jwwread で読み戻すことと、Jw_cad で開くこと"""
+    b = bytes(header)
+    if memo is not None:
+        r = _Rd(b, 12); r.st()
+        out = bytearray(); _wstr(out, memo)
+        b = b[:12] + bytes(out) + b[r.p:]
+    if scale is not None:
+        _, base = _lay_offsets(b)
+        bb = bytearray(b)
+        for g in range(16):
+            v = scale.get(g) if isinstance(scale, dict) else scale
+            if v:
+                struct.pack_into('<d', bb, base + g * 148 + 8, float(v))
+        b = bytes(bb)
+    if layer_names or group_names:
+        s, e, lay, glay = _walk_names(b)
+        out = bytearray()
+        for i, (v, enc, raw) in enumerate(lay):
+            nm = (layer_names or {}).get((i // 16, i % 16))
+            _wstr(out, nm) if nm is not None else _wstr(out, v, enc, raw)
+        for g, (v, enc, raw) in enumerate(glay):
+            nm = (group_names or {}).get(g)
+            _wstr(out, nm) if nm is not None else _wstr(out, v, enc, raw)
+        b = b[:s] + bytes(out) + b[e:]
+    return b
+
+
+def write(out_path, template_path, entities, layer_state=None, header_opts=None):
     """雛形のヘッダ・末尾で entities を書き出す。返り値は書いたバイト数。
-    layer_state を渡すと、ヘッダのレイヤの状態だけ書き換える(set_layer_state)。それ以外のヘッダは雛形のまま"""
+    layer_state を渡すと、ヘッダのレイヤの状態だけ書き換える(set_layer_state)。
+    header_opts(dict)を渡すと set_header(memo / scale / layer_names / group_names)も当てる。それ以外のヘッダは雛形のまま"""
     t = parse(template_path)
     if len(t['trailing']) != 6:
         raise ValueError(f"雛形の末尾が {len(t['trailing'])} バイト(ブロック定義か画像を持つ)。末尾6バイトの雛形を使う")
-    header = set_layer_state(t['header'], layer_state) if layer_state else t['header']
+    header = set_header(t['header'], **header_opts) if header_opts else t['header']
+    header = set_layer_state(header, layer_state) if layer_state else header
     data = build(header, entities, t['trailing'], t['schemas'], t['version'])
     with open(out_path, 'wb') as f:
         f.write(data)
